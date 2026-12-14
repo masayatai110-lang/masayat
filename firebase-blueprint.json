@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public staff profile for clinic workspace",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "picRole": { "type": "string", "enum": ["PIC", "Doctor", "Nurse", "Pharmacist", "Cashier", "Lab Analyst"] },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["staff", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "picRole", "branch", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact details for clinic staff",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "Patient": {
+      "title": "Patient",
+      "description": "Master patient registry for Gili Emergency Medical Clinic",
+      "type": "object",
+      "properties": {
+        "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dob": { "type": "string", "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["Female", "Male", "Other"] },
+        "phone": { "type": "string", "maxLength": 32 },
+        "insurance": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mrNumber", "fullName", "gender", "insurance", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Patient visit registration and clinic queue entry",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unit": { "type": "string", "enum": ["outpatient", "outpatient_lab", "assistme", "emergency", "inpatient", "maternity", "healthy_visit", "promotive", "group_activities", "initial_queue", "queue_screening"] },
+        "clinic": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "queueNo": { "type": "number" },
+        "visitDate": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "arrivalTime": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "doctorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "waiting", "engaged", "succeed"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "mrNumber", "patientName", "unit", "clinic", "queueNo", "visitDate", "arrivalTime", "doctorName", "paymentMethod", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "EmrNote": {
+      "title": "EmrNote",
+      "description": "Electronic medical record consultation note",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "doctorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "visitDate": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "chiefComplaint": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "vitalBp": { "type": "string", "maxLength": 20 },
+        "vitalHr": { "type": "string", "maxLength": 20 },
+        "vitalTemp": { "type": "string", "maxLength": 20 },
+        "vitalSpo2": { "type": "string", "maxLength": 20 },
+        "diagnosis": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "procedures": { "type": "array", "description": "Max 20 clinical procedures" },
+        "medications": { "type": "array", "description": "Max 20 prescribed medications" },
+        "clinicalNotes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["draft", "signed"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "mrNumber", "patientName", "doctorName", "visitDate", "chiefComplaint", "diagnosis", "procedures", "medications", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "LabOrder": {
+      "title": "LabOrder",
+      "description": "Clinical laboratory test order",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "orderNo": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderTime": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "visitDate": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "labType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "source": { "type": "string", "enum": ["Outpatient", "Emergency Room", "Inpatient"] },
+        "referringDoctor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
+        "resultSummary": { "type": "string", "maxLength": 500 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "mrNumber", "patientName", "orderNo", "orderTime", "visitDate", "labType", "source", "referringDoctor", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "Pharmacy prescription queue order",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "doctorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "queueType": { "type": "string", "enum": ["today", "inpatient", "compounded"] },
+        "items": { "type": "array", "description": "Max 20 prescription items" },
+        "status": { "type": "string", "enum": ["incomplete", "dispensing", "completed"] },
+        "visitDate": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "mrNumber", "patientName", "doctorName", "queueType", "items", "status", "visitDate", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Medication": {
+      "title": "Medication",
+      "description": "Pharmacy medication & consumable supply catalog",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["medication", "consumable", "compounded"] },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "price": { "type": "number" },
+        "depot": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "category", "unit", "stock", "minStock", "price", "depot", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Cashier invoice and payment record",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "doctorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["payment", "debt", "booking_fee", "deposit"] },
+        "visitDate": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "procedures": { "type": "array", "description": "Max 20 billed procedures" },
+        "medications": { "type": "array", "description": "Max 20 billed medications" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Unpaid", "Cash", "QRIS", "Card", "Transfer", "Insurance"] },
+        "status": { "type": "string", "enum": ["unpaid", "partial", "paid_off"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "invoiceNo", "mrNumber", "patientName", "doctorName", "category", "visitDate", "procedures", "medications", "totalAmount", "paidAmount", "paymentMethod", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ClinicMeta": {
+      "title": "ClinicMeta",
+      "description": "Per-user workspace seed sentinel",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Clinic staff public profile"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Clinic staff isolated PII"
+    },
+    "/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/Patient" },
+      "description": "Patient master registry"
+    },
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Patient visit registrations and queue status"
+    },
+    "/emrNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/EmrNote" },
+      "description": "Electronic medical record consultation notes"
+    },
+    "/labOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/LabOrder" },
+      "description": "Clinical laboratory orders"
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/Prescription" },
+      "description": "Pharmacy prescription queue"
+    },
+    "/medications/{medId}": {
+      "schema": { "$ref": "#/entities/Medication" },
+      "description": "Pharmacy stock and consumable supplies"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Cashier invoices and payment tracking"
+    },
+    "/clinicMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/ClinicMeta" },
+      "description": "Workspace initialization sentinel"
+    }
+  }
+}

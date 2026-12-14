@@ -1,0 +1,8 @@
+{
+  "name": "Remix Gili Emergency Medical Clinic",
+  "description": "Sistem Informasi Manajemen Klinik terpadu untuk Gili Emergency Medical Clinic (Gili Trawangan) meliputi Registrasi, Rekam Medis Elektronik, Laboratorium, Farmasi, dan Kasir yang responsif di desktop maupun HP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

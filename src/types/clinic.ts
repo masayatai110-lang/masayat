@@ -1,0 +1,146 @@
+export type ModuleKey =
+  | 'overview'
+  | 'registration'
+  | 'emr'
+  | 'laboratory'
+  | 'pharmacy'
+  | 'cashier'
+  | 'sheets';
+
+export type PicRole = 'PIC' | 'Doctor' | 'Nurse' | 'Pharmacist' | 'Cashier' | 'Lab Analyst';
+
+export type VisitStatus = 'pending' | 'confirmed' | 'waiting' | 'engaged' | 'succeed';
+
+export type RegistrationUnit =
+  | 'outpatient'
+  | 'outpatient_lab'
+  | 'assistme'
+  | 'emergency'
+  | 'inpatient'
+  | 'maternity'
+  | 'healthy_visit'
+  | 'promotive'
+  | 'group_activities'
+  | 'initial_queue'
+  | 'queue_screening';
+
+export type InvoiceCategory = 'payment' | 'debt' | 'booking_fee' | 'deposit';
+export type PaymentMethod = 'Unpaid' | 'Cash' | 'QRIS' | 'Card' | 'Transfer' | 'Insurance';
+export type InvoiceStatus = 'unpaid' | 'partial' | 'paid_off';
+
+export type PrescriptionQueueType = 'today' | 'inpatient' | 'compounded';
+export type PrescriptionStatus = 'incomplete' | 'dispensing' | 'completed';
+
+export type LabSource = 'Outpatient' | 'Emergency Room' | 'Inpatient';
+export type LabStatus = 'pending' | 'in_progress' | 'completed';
+
+export interface PatientRecord {
+  id: string;
+  mrNumber: string;
+  fullName: string;
+  dob?: string;
+  gender: 'Female' | 'Male' | 'Other';
+  phone?: string;
+  insurance: string;
+  address?: string;
+  ownerId?: string;
+}
+
+export interface RegistrationRecord {
+  id: string;
+  patientId: string;
+  mrNumber: string;
+  patientName: string;
+  unit: RegistrationUnit;
+  clinic: string;
+  queueNo: number;
+  visitDate: string;
+  arrivalTime: string;
+  doctorName: string;
+  paymentMethod: string;
+  status: VisitStatus;
+  notes?: string;
+  createdDateLabel?: string;
+  ownerId?: string;
+}
+
+export interface EmrNoteRecord {
+  id: string;
+  patientId: string;
+  mrNumber: string;
+  patientName: string;
+  doctorName: string;
+  visitDate: string;
+  chiefComplaint: string;
+  vitalBp?: string;
+  vitalHr?: string;
+  vitalTemp?: string;
+  vitalSpo2?: string;
+  diagnosis: string;
+  procedures: string[];
+  medications: string[];
+  clinicalNotes?: string;
+  status: 'draft' | 'signed';
+  ownerId?: string;
+}
+
+export interface LabOrderRecord {
+  id: string;
+  patientId: string;
+  mrNumber: string;
+  patientName: string;
+  orderNo: string;
+  orderTime: string;
+  visitDate: string;
+  labType: string;
+  source: LabSource;
+  referringDoctor: string;
+  status: LabStatus;
+  resultSummary?: string;
+  ownerId?: string;
+}
+
+export interface PrescriptionRecord {
+  id: string;
+  patientId: string;
+  mrNumber: string;
+  patientName: string;
+  doctorName: string;
+  queueType: PrescriptionQueueType;
+  items: string[];
+  status: PrescriptionStatus;
+  visitDate: string;
+  notes?: string;
+  ownerId?: string;
+}
+
+export interface MedicationRecord {
+  id: string;
+  code: string;
+  name: string;
+  category: 'medication' | 'consumable' | 'compounded';
+  unit: string;
+  stock: number;
+  minStock: number;
+  price: number;
+  depot: string;
+  ownerId?: string;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  patientId: string;
+  invoiceNo: string;
+  mrNumber: string;
+  patientName: string;
+  doctorName: string;
+  category: InvoiceCategory;
+  visitDate: string;
+  procedures: string[];
+  medications: string[];
+  totalAmount: number;
+  paidAmount: number;
+  paymentMethod: PaymentMethod;
+  status: InvoiceStatus;
+  ownerId?: string;
+}
