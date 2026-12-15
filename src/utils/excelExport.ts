@@ -1,4 +1,5 @@
 import type {
+  ClinicMemberRecord,
   CustomMenuEntryRecord,
   CustomMenuRecord,
   EmrNoteRecord,
@@ -8,7 +9,6 @@ import type {
   PatientRecord,
   PrescriptionRecord,
   RegistrationRecord,
-  StaffMemberRecord,
 } from '../types/clinic';
 
 export interface ExcelSheetSpec {
@@ -25,7 +25,7 @@ export interface ClinicExportBundle {
   prescriptions: PrescriptionRecord[];
   medications: MedicationRecord[];
   invoices: InvoiceRecord[];
-  staffMembers: StaffMemberRecord[];
+  clinicMembers: ClinicMemberRecord[];
   customMenus: CustomMenuRecord[];
   customMenuEntries: CustomMenuEntryRecord[];
   exportedBy: string;
@@ -157,8 +157,8 @@ function buildZipStore(entries: ZipEntry[]): Uint8Array {
     const lv = new DataView(localHeader.buffer);
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true); // UTF-8
-    lv.setUint16(8, 0, true); // STORE
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, 0, true);
     lv.setUint16(12, 0x5421, true);
     lv.setUint32(14, crc, true);
@@ -338,9 +338,9 @@ export function exportClinicWorkbookXlsx(bundle: ClinicExportBundle): string {
       headers: ['Indikator / Informasi', 'Nilai', 'Keterangan'],
       rows: [
         ['Nama Klinik', 'Gili Emergency Medical Clinic', 'Gili Trawangan'],
-        ['Waktu Ekspor File Excel', nowIso, 'Arsip Lokal Host (.xlsx)'],
-        ['Diekspor Oleh (Email)', bundle.exportedBy, 'Sesi terverifikasi email'],
-        ['Kebijakan Penyimpanan', bundle.storageModeLabel, 'Cloud Admin atau File Excel Lokal'],
+        ['Waktu Ekspor File Excel', nowIso, 'Arsip Rekap Terpadu (.xlsx)'],
+        ['Diekspor Oleh (Email)', bundle.exportedBy, 'Sesi Google terverifikasi'],
+        ['Penyimpanan Data', bundle.storageModeLabel, 'Data gabungan seluruh perangkat di Cloud'],
         ['Total Pasien Terdaftar', bundle.patients.length, 'Data Master Pasien'],
         ['Total Registrasi Kunjungan', bundle.registrations.length, 'Semua unit layanan'],
         ['Kunjungan Masih Aktif', bundle.registrations.filter((r) => r.status !== 'succeed').length, 'Belum selesai / pulang'],
@@ -350,7 +350,7 @@ export function exportClinicWorkbookXlsx(bundle: ClinicExportBundle): string {
         ['Item Farmasi Menipis (Defecta)', lowStockCount, `Dari ${bundle.medications.length} item katalog`],
         ['Total Pendapatan Lunas (IDR)', paidRevenue, 'Akumulasi invoice lunas'],
         ['Total Tagihan Belum Lunas (IDR)', unpaidTotal, `${bundle.invoices.filter((i) => i.status !== 'paid_off').length} invoice`],
-        ['Tenaga Kerja Aktif', bundle.staffMembers.filter((s) => s.active).length, `${bundle.staffMembers.length} total akun`],
+        ['Tenaga Kerja Terhubung', bundle.clinicMembers.filter((m) => m.active).length, `${bundle.clinicMembers.length} total akun aktif/tercatat`],
       ],
     },
     {
@@ -516,35 +516,36 @@ export function exportClinicWorkbookXlsx(bundle: ClinicExportBundle): string {
       name: 'Tenaga Kerja & Menu',
       headers: [
         'Kode Staf',
-        'Email Login',
         'Nama Lengkap',
         'Peran',
         'Unit',
         'Jadwal Shift',
-        'Status PIN',
+        'Status Akun',
         'Aktif',
       ],
       rows: [
-        ...bundle.staffMembers.map((s) => [
-          s.staffCode,
-          s.email,
-          s.fullName,
-          s.picRole,
-          s.department,
-          s.shiftLabel,
-          s.pinConfigured ? 'Aktif' : 'Belum diatur',
-          s.active ? 'Ya' : 'Nonaktif',
+        ...bundle.clinicMembers.map((m) => [
+          m.staffCode,
+          m.displayName,
+          m.picRole,
+          m.department,
+          m.shiftLabel,
+          m.role === 'admin' ? 'Admin Klinik' : 'Staf Terdaftar',
+          m.active
+            ? 'Aktif (Disetujui)'
+            : m.approvalStatus === 'pending'
+              ? 'Menunggu Persetujuan'
+              : 'Ditolak / Nonaktif',
         ]),
-        ['---', '---', '---', '---', '---', '---', '---', '---'],
+        ['---', '---', '---', '---', '---', '---', '---'],
         ...bundle.customMenus.map((m) => [
           `MENU-${m.sortOrder}`,
-          m.menuType,
           m.title,
           m.allowedRoles.join(', '),
           m.description,
           `${bundle.customMenuEntries.filter((e) => e.menuId === m.id).length} item`,
+          m.menuType,
           m.enabled ? 'Aktif' : 'Nonaktif',
-          'Menu Custom',
         ]),
       ],
     },

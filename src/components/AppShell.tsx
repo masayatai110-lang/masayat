@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   ClipboardList,
+  Cloud,
   CreditCard,
   FileSpreadsheet,
   FlaskConical,
-  KeyRound,
   LayoutDashboard,
   Lock,
-  LogIn,
   LogOut,
   Menu,
   Pill,
@@ -28,7 +26,7 @@ import {
   type CustomizableBuiltinKey,
 } from '../config/roleAccess';
 import { useClinic } from '../context/ClinicContext';
-import { ADMIN_EMAIL, type ModuleKey, type PicRole } from '../types/clinic';
+import type { ModuleKey, PicRole } from '../types/clinic';
 
 interface AppShellProps {
   activeModule: ModuleKey;
@@ -85,28 +83,28 @@ export function AppShell({
 }: AppShellProps) {
   const {
     user,
-    isCloudMode,
     isCloudAdmin,
     isSigningIn,
     cloudSeeded,
     picRole,
     setPicRole,
     canSwitchPreviewRole,
-    activeStaff,
+    currentMember,
+    workstationMember,
     activeSessionEmail,
     isAdminMode,
     moduleOverrides,
     customMenus,
     exportAllToExcel,
+    switchBackToAdmin,
     lockScreen,
-    logoutStaff,
-    logoutLocalAdmin,
     signIn,
     signOut,
     seedCloudWorkspace,
     authHelpNotice,
     dismissAuthHelpNotice,
     toastMessage,
+    clinicMembers,
     registrations,
     invoices,
     medications,
@@ -156,7 +154,7 @@ export function AppShell({
       ? [
           {
             key: 'admin' as ModuleKey,
-            label: 'Admin & Menu Custom',
+            label: 'Admin & Pengawasan',
             shortLabel: 'Admin',
             renderIcon: (className: string) => <Settings className={className} />,
           },
@@ -187,11 +185,13 @@ export function AppShell({
   const activeQueueCount = registrations.filter((r) => r.status !== 'succeed').length;
   const unpaidCount = invoices.filter((i) => i.status !== 'paid_off').length;
   const defectaCount = medications.filter((m) => m.stock <= m.minStock).length;
+  const pendingMemberCount = clinicMembers.filter((m) => m.approvalStatus === 'pending').length;
 
   const getBadgeCount = (key: ModuleKey) => {
     if (key === 'registration') return activeQueueCount;
     if (key === 'cashier') return unpaidCount;
     if (key === 'pharmacy') return defectaCount;
+    if (key === 'admin') return pendingMemberCount;
     return 0;
   };
 
@@ -253,12 +253,12 @@ export function AppShell({
           })}
         </nav>
 
-        {/* Staff Session, Local Admin & Cloud/Excel Storage Footer */}
+        {/* Unified Multi-Device Profile & Cloud Footer */}
         <div className="p-3 border-t border-slate-200 space-y-2">
           <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-800">
               <span className="truncate">
-                {activeStaff ? activeStaff.fullName : isAdminMode ? 'Admin Klinik' : picRole}
+                {currentMember ? currentMember.displayName : isAdminMode ? 'Admin Klinik' : picRole}
               </span>
               <span className="text-[11px] font-normal text-sky-700 shrink-0">
                 {roleAccess.badgeText}
@@ -273,37 +273,43 @@ export function AppShell({
                 onClick={() => onOpenAuthModal('staff')}
                 className="flex-1 py-1.5 px-2 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-100 transition-colors truncate"
               >
-                {activeStaff ? 'Ganti Email' : 'Login Staf'}
+                {isCloudAdmin ? 'Ganti Staf (PIN)' : 'Profil & PIN'}
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  isAdminMode ? onSelectModule('admin') : onOpenAuthModal('admin')
-                }
-                className={`flex-1 py-1.5 px-2 text-[11px] font-medium rounded-md border transition-colors truncate ${
-                  isAdminMode
-                    ? 'text-slate-900 bg-amber-50 border-amber-200 hover:bg-amber-100'
-                    : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {isAdminMode ? 'Kelola Menu' : 'Admin Email'}
-              </button>
+              {isCloudAdmin && workstationMember ? (
+                <button
+                  type="button"
+                  onClick={switchBackToAdmin}
+                  className="flex-1 py-1.5 px-2 text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 transition-colors truncate"
+                >
+                  Mode Admin
+                </button>
+              ) : isAdminMode ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectModule('admin')}
+                  className="flex-1 py-1.5 px-2 text-[11px] font-medium text-slate-900 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 transition-colors truncate"
+                >
+                  Kelola Menu
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={lockScreen}
+                  className="flex-1 py-1.5 px-2 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-100 transition-colors truncate"
+                >
+                  Kunci PIN
+                </button>
+              )}
             </div>
           </div>
 
           <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
             <div className="flex items-center gap-2 text-xs font-medium text-slate-800">
-              <Activity className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-              <span className="truncate">
-                {isCloudAdmin ? 'Cloud Admin Aktif' : 'Lokal · Cadangan Excel'}
-              </span>
+              <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">Cloud Terpadu Aktif</span>
             </div>
             <p className="text-[11px] text-slate-500 truncate">
-              {isCloudAdmin
-                ? `Cloud: ${user?.email}`
-                : user && !isCloudAdmin
-                  ? `${user.email} (Non-Admin · Lokal)`
-                  : `Cloud khusus ${ADMIN_EMAIL}`}
+              Sinkron real-time di semua perangkat
             </p>
             <button
               type="button"
@@ -317,13 +323,13 @@ export function AppShell({
             </button>
           </div>
 
-          {isCloudMode && !cloudSeeded && (
+          {isCloudAdmin && !cloudSeeded && (
             <button
               type="button"
-              onClick={seedCloudWorkspace}
+              onClick={() => void seedCloudWorkspace()}
               className="w-full py-2 px-3 text-xs font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 transition-colors whitespace-nowrap"
             >
-              Simpan Data Contoh ke Cloud
+              Muat Data Contoh ke Cloud
             </button>
           )}
         </div>
@@ -368,7 +374,7 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Zone 3: Staff Role, Staff/Admin Login & Cloud Action */}
+          {/* Zone 3: Staff Role, Profile & Sign Out */}
           <div className="flex items-center gap-2 shrink-0">
             {canSwitchPreviewRole ? (
               <div className="hidden sm:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
@@ -389,11 +395,11 @@ export function AppShell({
             ) : (
               <div
                 className="hidden sm:flex items-center gap-1.5 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-sky-800"
-                title="Peran dikunci sesuai akun tenaga kerja yang login"
+                title="Peran tugas Anda di klinik"
               >
                 <UserCheck className="w-3.5 h-3.5 text-sky-600 shrink-0" />
                 <span className="truncate max-w-[140px]">
-                  {activeStaff ? `${activeStaff.staffCode} · ${picRole}` : picRole}
+                  {currentMember ? `${currentMember.staffCode} · ${picRole}` : picRole}
                 </span>
               </div>
             )}
@@ -402,52 +408,45 @@ export function AppShell({
               type="button"
               onClick={() => onOpenAuthModal('staff')}
               className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-              title="Login Email Tenaga Kerja atau Admin"
+              title="Portal Akun, Profil & Ganti Staf (PIN)"
             >
-              <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-              <span className="hidden sm:inline max-w-[140px] truncate">
-                {activeStaff
-                  ? activeStaff.fullName
-                  : activeSessionEmail || 'Login Email'}
+              <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="hidden sm:inline max-w-[150px] truncate">
+                {currentMember ? currentMember.displayName : activeSessionEmail || 'Portal'}
               </span>
             </button>
 
-            {(activeStaff || isAdminMode) && (
+            {isCloudAdmin && workstationMember && (
               <button
                 type="button"
-                onClick={lockScreen}
-                aria-label="Kunci layar dan ganti akun"
-                title="Kunci layar & ganti akun"
-                className="hidden sm:inline-flex min-h-[40px] w-10 items-center justify-center text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors shrink-0"
+                onClick={switchBackToAdmin}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                title="Kembali ke Mode Admin & PIC"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">Mode Admin</span>
               </button>
             )}
 
-            {user ? (
+            {user && (
               <button
                 type="button"
-                onClick={signOut}
-                className="min-h-[40px] inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                onClick={lockScreen}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                title="Kunci Layar Portal PIN"
+              >
+                <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              </button>
+            )}
+
+            {user && (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
                 title={`Keluar Google (${user.email})`}
               >
-                <span className="hidden xl:inline max-w-[130px] truncate">
-                  {isCloudAdmin ? user.email : `${user.email} (Non-Admin)`}
-                </span>
                 <LogOut className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={signIn}
-                disabled={isSigningIn}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-                title={`Masuk Cloud khusus email Admin (${ADMIN_EMAIL})`}
-              >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">
-                  {isSigningIn ? 'Menghubungkan...' : 'Cloud Admin'}
-                </span>
               </button>
             )}
 
@@ -481,7 +480,7 @@ export function AppShell({
         <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
 
-      {/* Mobile Drawer Menu (Ringkasan, Custom Menus, Staff Login, Admin Host) */}
+      {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden bg-slate-900/50 backdrop-blur-xs flex justify-end overscroll-contain"
@@ -539,11 +538,14 @@ export function AppShell({
               <div className="pt-4 mt-4 border-t border-slate-200 space-y-3">
                 <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
                   <div className="text-xs font-semibold text-slate-800">
-                    {activeStaff ? `${activeStaff.fullName} (${activeStaff.picRole})` : `Peran: ${picRole}`}
+                    {currentMember
+                      ? `${currentMember.displayName} (${currentMember.picRole})`
+                      : `Peran: ${picRole}`}
                   </div>
                   <div className="text-[11px] font-mono text-slate-600 truncate">
                     {activeSessionEmail || '-'}
                   </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -553,23 +555,31 @@ export function AppShell({
                       }}
                       className="min-h-[40px] px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
                     >
-                      {activeStaff ? 'Ganti Email' : 'Login Staf'}
+                      {isCloudAdmin ? 'Ganti Staf (PIN)' : 'Profil & PIN'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        if (isAdminMode) {
-                          onSelectModule('admin');
-                        } else {
-                          onOpenAuthModal('admin');
-                        }
-                      }}
-                      className="min-h-[40px] px-2.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg inline-flex items-center justify-center gap-1"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                      <span>{isAdminMode ? 'Admin Menu' : 'Admin Email'}</span>
-                    </button>
+                    {isCloudAdmin && workstationMember ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          switchBackToAdmin();
+                        }}
+                        className="min-h-[40px] px-2.5 py-2 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-lg"
+                      >
+                        Mode Admin
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          void signOut();
+                        }}
+                        className="min-h-[40px] px-2.5 py-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg"
+                      >
+                        Keluar Google
+                      </button>
+                    )}
                   </div>
 
                   <button
@@ -581,49 +591,8 @@ export function AppShell({
                     className="w-full min-h-[40px] px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg inline-flex items-center justify-center gap-1.5"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                    <span>Ekspor Semua ke Excel (.xlsx)</span>
+                    <span>Ekspor Rekap Excel (.xlsx)</span>
                   </button>
-
-                  {(activeStaff || isAdminMode) && (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          lockScreen();
-                        }}
-                        className="flex-1 min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg inline-flex items-center justify-center gap-1.5"
-                      >
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>Kunci Layar</span>
-                      </button>
-                      {activeStaff && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            logoutStaff();
-                            setMobileMenuOpen(false);
-                          }}
-                          className="flex-1 min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg"
-                        >
-                          Keluar Staf
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {isAdminMode && !isCloudAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        logoutLocalAdmin();
-                        setMobileMenuOpen(false);
-                      }}
-                      className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg"
-                    >
-                      Keluar Mode Admin Host
-                    </button>
-                  )}
                 </div>
 
                 {canSwitchPreviewRole && (
@@ -645,7 +614,7 @@ export function AppShell({
                   </div>
                 )}
 
-                {isCloudMode && !cloudSeeded && (
+                {isCloudAdmin && !cloudSeeded && (
                   <button
                     type="button"
                     onClick={() => {
@@ -654,7 +623,7 @@ export function AppShell({
                     }}
                     className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg"
                   >
-                    Simpan Data Contoh ke Cloud
+                    Muat Data Contoh ke Cloud
                   </button>
                 )}
               </div>
@@ -663,7 +632,7 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Fixed Bottom Tab Bar (Role-Adapted, Thumb Zone) */}
+      {/* Mobile Fixed Bottom Tab Bar */}
       <nav
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
         aria-label="Navigasi cepat HP"

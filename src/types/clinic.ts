@@ -1,4 +1,5 @@
 export const ADMIN_EMAIL = 'masayatai110@gmail.com';
+export const SHARED_WORKSPACE_ID = 'gili_clinic_main';
 
 export type BuiltinModuleKey =
   | 'overview'
@@ -27,6 +28,22 @@ export type CustomMenuIconKey =
   | 'FolderKanban'
   | 'Bell';
 
+export type MemberApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ClinicMemberRecord {
+  id: string;
+  uid: string;
+  staffCode: string;
+  displayName: string;
+  picRole: PicRole;
+  department: string;
+  shiftLabel: string;
+  role: 'staff' | 'admin';
+  active: boolean;
+  approvalStatus: MemberApprovalStatus;
+  workspaceId: string;
+}
+
 export interface StaffMemberRecord {
   id: string;
   staffCode: string;
@@ -48,6 +65,7 @@ export interface ModuleOverrideRecord {
   customDesc: string;
   allowedRoles: PicRole[];
   enabled: boolean;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -63,6 +81,7 @@ export interface CustomMenuRecord {
   contentSummary: string;
   enabled: boolean;
   sortOrder: number;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -74,6 +93,7 @@ export interface CustomMenuEntryRecord {
   tag: string;
   checked: boolean;
   updatedBy: string;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -119,6 +139,7 @@ export interface PatientRecord {
   phone?: string;
   insurance: string;
   address?: string;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -137,6 +158,7 @@ export interface RegistrationRecord {
   status: VisitStatus;
   notes?: string;
   createdDateLabel?: string;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -157,6 +179,7 @@ export interface EmrNoteRecord {
   medications: string[];
   clinicalNotes?: string;
   status: 'draft' | 'signed';
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -173,6 +196,7 @@ export interface LabOrderRecord {
   referringDoctor: string;
   status: LabStatus;
   resultSummary?: string;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -187,6 +211,7 @@ export interface PrescriptionRecord {
   status: PrescriptionStatus;
   visitDate: string;
   notes?: string;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -200,6 +225,7 @@ export interface MedicationRecord {
   minStock: number;
   price: number;
   depot: string;
+  workspaceId?: string;
   ownerId?: string;
 }
 
@@ -218,5 +244,6 @@ export interface InvoiceRecord {
   paidAmount: number;
   paymentMethod: PaymentMethod;
   status: InvoiceStatus;
+  workspaceId?: string;
   ownerId?: string;
 }

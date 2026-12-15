@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import {
   ArrowRight,
+  CheckCircle2,
   ClipboardList,
+  Clock,
   Cloud,
   CreditCard,
+  Database,
   Download,
   FileSpreadsheet,
   FlaskConical,
-  KeyRound,
   Pill,
   Settings,
-  ShieldCheck,
   Stethoscope,
   UserCheck,
+  Users,
+  XCircle,
 } from 'lucide-react';
 import clinicHeroPhoto from '../../assets/images/clinic_hero_dashboard_1797306086345.jpg';
 import {
@@ -21,7 +24,7 @@ import {
   type CustomizableBuiltinKey,
 } from '../../config/roleAccess';
 import { useClinic } from '../../context/ClinicContext';
-import { ADMIN_EMAIL, type ModuleKey } from '../../types/clinic';
+import type { ModuleKey } from '../../types/clinic';
 import { formatDisplayDate, formatRupiah } from '../../utils/formatters';
 import { CustomMenuIcon } from '../CustomIcon';
 
@@ -66,8 +69,9 @@ export function OverviewView({
     prescriptions,
     medications,
     labOrders,
-    staffMembers,
-    activeStaff,
+    clinicMembers,
+    memberContacts,
+    currentMember,
     activeSessionEmail,
     isAdminMode,
     isCloudAdmin,
@@ -77,8 +81,9 @@ export function OverviewView({
     cloudSeeded,
     lastExcelExportAt,
     exportAllToExcel,
+    approveClinicMember,
+    rejectClinicMember,
     seedCloudWorkspace,
-    signIn,
   } = useClinic();
 
   const [heroImageFailed, setHeroImageFailed] = useState(false);
@@ -97,7 +102,8 @@ export function OverviewView({
   const lowStockMeds = medications.filter((m) => m.stock <= m.minStock);
   const pendingRx = prescriptions.filter((p) => p.status !== 'completed');
   const pendingLab = labOrders.filter((l) => l.status !== 'completed');
-  const activeStaffCount = staffMembers.filter((s) => s.active).length;
+  const activeMembersCount = clinicMembers.filter((m) => m.active).length;
+  const pendingMembers = clinicMembers.filter((m) => m.approvalStatus === 'pending');
 
   const totalRegistrations = registrations.length;
   const completionPct =
@@ -138,7 +144,7 @@ export function OverviewView({
           {
             key: 'admin' as ModuleKey,
             title: 'Admin & Menu Custom',
-            desc: 'Atur menu berkala & login email staf',
+            desc: 'Atur menu berkala & anggota klinik',
             iconNode: <Settings className="w-4 h-4" />,
             isCustom: false,
           },
@@ -178,7 +184,7 @@ export function OverviewView({
     if (picRole === 'Lab Analyst') {
       return `${pendingLab.length} order pemeriksaan menunggu pemrosesan & input hasil laboratorium.`;
     }
-    return `${activeStaffCount} akun email tenaga kerja aktif · ${customMenus.filter((m) => m.enabled).length} menu custom aktif · Kontrol penuh operasional klinik.`;
+    return `${activeMembersCount} pegawai aktif · ${pendingMembers.length} menunggu persetujuan · ${customMenus.filter((m) => m.enabled).length} menu custom aktif.`;
   };
 
   return (
@@ -191,10 +197,10 @@ export function OverviewView({
               <span className="text-sky-700 font-semibold">
                 {picRole} · {roleAccess.badgeText}
               </span>
-              {activeStaff && (
+              {currentMember && (
                 <>
                   <span className="text-slate-300" aria-hidden="true">·</span>
-                  <span className="font-mono text-slate-700">{activeStaff.staffCode}</span>
+                  <span className="font-mono text-slate-700">{currentMember.staffCode}</span>
                 </>
               )}
               {activeSessionEmail && (
@@ -207,15 +213,15 @@ export function OverviewView({
 
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                {activeStaff
-                  ? `Selamat Bertugas, ${activeStaff.fullName}`
+                {currentMember
+                  ? `Selamat Bertugas, ${currentMember.displayName}`
                   : isAdminMode
                     ? 'Pusat Kendali Admin & PIC Klinik'
-                    : 'Operasional Klinik Hari Ini'}
+                    : 'Operasional Klinik Terpadu'}
               </h2>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-600">
-                {activeStaff
-                  ? `${activeStaff.department} · ${activeStaff.shiftLabel}`
+                {currentMember
+                  ? `${currentMember.department} · ${currentMember.shiftLabel}`
                   : roleAccess.scopeDescription}
               </p>
             </div>
@@ -235,7 +241,7 @@ export function OverviewView({
               className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors whitespace-nowrap"
             >
               <Download className="w-4 h-4 shrink-0" />
-              <span>Unduh Excel Pengawasan (.xlsx)</span>
+              <span>Unduh Excel Terpadu (.xlsx)</span>
             </button>
 
             <button
@@ -243,27 +249,18 @@ export function OverviewView({
               onClick={() => onOpenAuthModal('staff')}
               className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
             >
-              <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-              <span>{activeStaff ? 'Ganti Email Staf' : 'Login Email Staf'}</span>
+              <UserCheck className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <span>Profil & Akun</span>
             </button>
 
-            {isAdminMode ? (
+            {isAdminMode && (
               <button
                 type="button"
                 onClick={() => onSelectModule('admin')}
                 className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap"
               >
                 <Settings className="w-3.5 h-3.5 shrink-0" />
-                <span>Kelola Menu & Staf</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal('admin')}
-                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                <span>Login Email Admin</span>
+                <span>Kelola Menu & Tim</span>
               </button>
             )}
 
@@ -271,9 +268,10 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => void seedCloudWorkspace()}
-                className="min-h-[42px] px-3.5 py-2 text-xs font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 transition-colors whitespace-nowrap"
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 transition-colors whitespace-nowrap"
               >
-                Simpan Data Awal ke Cloud
+                <Database className="w-3.5 h-3.5 shrink-0" />
+                <span>Muat Data Awal Klinik ke Cloud</span>
               </button>
             )}
           </div>
@@ -308,22 +306,119 @@ export function OverviewView({
 
             <div className="space-y-1.5 pt-14">
               <div className="text-xs font-medium text-sky-200">
-                Kebijakan Penyimpanan & Pengawasan
+                Penyimpanan Cloud Terpadu Multi-Perangkat
               </div>
               <div className="font-display text-base sm:text-lg font-semibold leading-snug">
-                {isCloudAdmin
-                  ? `Cloud Admin Terverifikasi (${ADMIN_EMAIL})`
-                  : 'Mode Lokal Host · Cadangan Excel (.xlsx)'}
+                Sinkronisasi Real-Time Semua Aktivitas Klinik
               </div>
               <p className="text-xs text-slate-200/90">
-                {isCloudAdmin
-                  ? 'Sinkronisasi Firestore aktif khusus akun Admin utama & dapat diekspor ke Excel kapan saja.'
-                  : `Sinkronisasi Cloud dikunci khusus email ${ADMIN_EMAIL}. Data sesi ini aman diekspor ke file Excel.`}
+                Seluruh aktivitas dari laptop, tablet, dan HP staf langsung tergabung menjadi satu basis data klinik terpadu di Cloud.
               </p>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Admin Supervision Banner: Pending Employee Registrations */}
+      {isAdminMode && (
+        <section
+          aria-label="Pengawasan pendaftaran pegawai"
+          className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
+            pendingMembers.length > 0
+              ? 'bg-amber-50/70 border-amber-200'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                  pendingMembers.length > 0
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-sky-50 text-sky-700'
+                }`}
+              >
+                {pendingMembers.length > 0 ? (
+                  <Clock className="w-4 h-4" />
+                ) : (
+                  <Users className="w-4 h-4" />
+                )}
+              </div>
+              <div>
+                <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900">
+                  {pendingMembers.length > 0
+                    ? `${pendingMembers.length} Pendaftaran Akun Pegawai Menunggu Persetujuan`
+                    : 'Pengawasan Pegawai Terdaftar'}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {pendingMembers.length > 0
+                    ? 'Pegawai mendaftar sendiri dari perangkat mereka. Setujui akun yang valid sebelum mereka mengakses data klinik.'
+                    : `${activeMembersCount} pegawai aktif disetujui dari total ${clinicMembers.length} akun terdaftar di klinik.`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectModule('admin')}
+              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 shrink-0"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Kelola Pengawasan Pegawai</span>
+            </button>
+          </div>
+
+          {pendingMembers.length > 0 && (
+            <div className="bg-white border border-amber-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
+              {pendingMembers.map((m) => {
+                const contact = memberContacts[m.uid];
+                return (
+                  <div
+                    key={m.id}
+                    className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap text-xs">
+                        <span className="font-mono font-semibold text-sky-700">{m.staffCode}</span>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="font-semibold text-sm text-slate-900">{m.displayName}</span>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="font-medium text-amber-800">Peran: {m.picRole}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 flex flex-wrap gap-x-2">
+                        {contact?.email && (
+                          <span className="font-mono text-slate-700">{contact.email}</span>
+                        )}
+                        <span>·</span>
+                        <span>{m.department}</span>
+                        <span>·</span>
+                        <span>{m.shiftLabel}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void approveClinicMember(m.id)}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Setujui</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void rejectClinicMember(m.id)}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Tolak</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Role-Adapted KPI Cards */}
       <section aria-label="Ringkasan metrik klinik" className={`grid ${metricGridClass} gap-4`}>
@@ -474,7 +569,7 @@ export function OverviewView({
                 Distribusi Status Kunjungan Pasien
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Pemantauan alur layanan dari pendaftaran hingga penyelesaian billing
+                Pemantauan alur layanan terpadu dari pendaftaran hingga billing
               </p>
             </div>
             <span className="font-mono tabular-nums text-xs font-semibold text-slate-700">
@@ -506,19 +601,19 @@ export function OverviewView({
           </div>
         </div>
 
-        {/* Data Supervision & Excel Archive Panel */}
+        {/* Data Supervision & Unified Cloud Archive Panel */}
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-slate-900">
-                  Arsip Pengawasan & Backup Data
+                  Data Klinik Terpadu & Rekap Excel
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Cloud terpusat di email Admin atau unduh file Excel (.xlsx) di perangkat lokal
+                  Gabungan real-time seluruh aktivitas staf dari semua perangkat
                 </p>
               </div>
-              <Cloud className={`w-5 h-5 shrink-0 ${isCloudAdmin ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <Cloud className="w-5 h-5 shrink-0 text-emerald-600" />
             </div>
 
             <div className="divide-y divide-slate-100 border-t border-b border-slate-100 text-xs">
@@ -530,12 +625,12 @@ export function OverviewView({
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">
                 <span className="text-slate-500">Penyimpanan Cloud</span>
-                <span className={`font-medium ${isCloudAdmin ? 'text-emerald-700' : 'text-slate-700'}`}>
-                  {isCloudAdmin ? `Aktif (${ADMIN_EMAIL})` : `Khusus ${ADMIN_EMAIL}`}
+                <span className="font-medium text-emerald-700">
+                  Cloud Terpadu Multi-Device (Aktif)
                 </span>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <span className="text-slate-500">Total Rekaman Siap Ekspor</span>
+                <span className="text-slate-500">Total Rekaman Terpadu</span>
                 <span className="font-mono tabular-nums text-slate-900">
                   {registrations.length} Kunjungan · {emrNotes.length} EMR · {invoices.length} Invoice
                 </span>
@@ -558,10 +653,10 @@ export function OverviewView({
               className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors"
             >
               <FileSpreadsheet className="w-4 h-4 shrink-0" />
-              <span>Simpan Semua ke Excel (.xlsx)</span>
+              <span>Simpan Rekap Excel (.xlsx)</span>
             </button>
 
-            {roleAccess.canAccessGoogleSheets ? (
+            {roleAccess.canAccessGoogleSheets && (
               <button
                 type="button"
                 onClick={() => onSelectModule('sheets')}
@@ -569,15 +664,7 @@ export function OverviewView({
               >
                 Google Sheets
               </button>
-            ) : !isCloudAdmin && isAdminMode ? (
-              <button
-                type="button"
-                onClick={() => void signIn()}
-                className="min-h-[42px] px-3.5 py-2 text-xs font-medium text-sky-700 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 transition-colors"
-              >
-                Hubungkan Cloud Admin
-              </button>
-            ) : null}
+            )}
           </div>
         </div>
       </section>
@@ -646,65 +733,79 @@ export function OverviewView({
             )}
           </div>
 
-          <div className="divide-y divide-slate-200">
-            {registrations.slice(0, 5).map((reg) => {
-              const st = STATUS_META.find((s) => s.key === reg.status) || STATUS_META[0];
-              return (
-                <div
-                  key={reg.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+          {registrations.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+              <p>Belum ada kunjungan pasien tercatat di Cloud terpadu.</p>
+              {roleAccess.canCreateRegistration && (
+                <button
+                  type="button"
+                  onClick={() => onSelectModule('registration')}
+                  className="min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-700"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
-                        #{reg.queueNo}
-                      </span>
-                      <span className="font-medium text-sm text-slate-900">{reg.patientName}</span>
-                      <span className="text-xs text-slate-400" aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums text-xs text-slate-600">
-                        {reg.mrNumber}
-                      </span>
+                  Buat Registrasi Pasien Pertama
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {registrations.slice(0, 5).map((reg) => {
+                const st = STATUS_META.find((s) => s.key === reg.status) || STATUS_META[0];
+                return (
+                  <div
+                    key={reg.id}
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
+                          #{reg.queueNo}
+                        </span>
+                        <span className="font-medium text-sm text-slate-900">{reg.patientName}</span>
+                        <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums text-xs text-slate-600">
+                          {reg.mrNumber}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>{reg.clinic}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{reg.doctorName}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {formatDisplayDate(reg.visitDate)} {reg.arrivalTime}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>{reg.clinic}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{reg.doctorName}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">
-                        {formatDisplayDate(reg.visitDate)} {reg.arrivalTime}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className={`text-xs font-semibold ${st.textCls}`}>
-                      {st.label}
-                    </span>
-                    {roleAccess.canOpenEmr ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenEmrPatient(reg.mrNumber)}
-                        className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
-                      >
-                        Buka EMR
-                      </button>
-                    ) : roleAccess.allowedModules.includes('cashier') ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectModule('cashier')}
-                        className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
-                      >
-                        Ke Kasir
-                      </button>
-                    ) : null}
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className={`text-xs font-semibold ${st.textCls}`}>
+                        {st.label}
+                      </span>
+                      {roleAccess.canOpenEmr ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenEmrPatient(reg.mrNumber)}
+                          className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
+                        >
+                          Buka EMR
+                        </button>
+                      ) : roleAccess.allowedModules.includes('cashier') ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectModule('cashier')}
+                          className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
+                        >
+                          Ke Kasir
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
     </div>
   );
 }
-

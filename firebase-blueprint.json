@@ -23,14 +23,36 @@
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "phone": { "type": "string", "maxLength": 32 },
+        "pinHash": { "type": "string", "maxLength": 160 },
+        "pinConfigured": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "email", "createdAt", "updatedAt"]
     },
+    "ClinicMember": {
+      "title": "ClinicMember",
+      "description": "Non-PII self-registered staff membership with Admin approval status in shared clinic workspace",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffCode": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "picRole": { "type": "string", "enum": ["PIC", "Doctor", "Nurse", "Pharmacist", "Cashier", "Lab Analyst"] },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shiftLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["staff", "admin"] },
+        "active": { "type": "boolean" },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "staffCode", "displayName", "picRole", "department", "shiftLabel", "role", "active", "approvalStatus", "workspaceId", "createdAt", "updatedAt"]
+    },
     "Patient": {
       "title": "Patient",
-      "description": "Master patient registry for Gili Emergency Medical Clinic",
+      "description": "Master patient registry for shared clinic workspace",
       "type": "object",
       "properties": {
         "mrNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -40,15 +62,16 @@
         "phone": { "type": "string", "maxLength": 32 },
         "insurance": { "type": "string", "maxLength": 80 },
         "address": { "type": "string", "maxLength": 240 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["mrNumber", "fullName", "gender", "insurance", "ownerId", "createdAt", "updatedAt"]
+      "required": ["mrNumber", "fullName", "gender", "insurance", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "Registration": {
       "title": "Registration",
-      "description": "Patient visit registration and clinic queue entry",
+      "description": "Shared patient visit registration and clinic queue entry",
       "type": "object",
       "properties": {
         "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -63,15 +86,16 @@
         "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 60 },
         "status": { "type": "string", "enum": ["pending", "confirmed", "waiting", "engaged", "succeed"] },
         "notes": { "type": "string", "maxLength": 500 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["patientId", "mrNumber", "patientName", "unit", "clinic", "queueNo", "visitDate", "arrivalTime", "doctorName", "paymentMethod", "status", "ownerId", "createdAt", "updatedAt"]
+      "required": ["patientId", "mrNumber", "patientName", "unit", "clinic", "queueNo", "visitDate", "arrivalTime", "doctorName", "paymentMethod", "status", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "EmrNote": {
       "title": "EmrNote",
-      "description": "Electronic medical record consultation note",
+      "description": "Shared electronic medical record consultation note",
       "type": "object",
       "properties": {
         "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -89,15 +113,16 @@
         "medications": { "type": "array", "description": "Max 20 prescribed medications" },
         "clinicalNotes": { "type": "string", "maxLength": 1000 },
         "status": { "type": "string", "enum": ["draft", "signed"] },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["patientId", "mrNumber", "patientName", "doctorName", "visitDate", "chiefComplaint", "diagnosis", "procedures", "medications", "status", "ownerId", "createdAt", "updatedAt"]
+      "required": ["patientId", "mrNumber", "patientName", "doctorName", "visitDate", "chiefComplaint", "diagnosis", "procedures", "medications", "status", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "LabOrder": {
       "title": "LabOrder",
-      "description": "Clinical laboratory test order",
+      "description": "Shared clinical laboratory test order",
       "type": "object",
       "properties": {
         "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -111,15 +136,16 @@
         "referringDoctor": { "type": "string", "minLength": 1, "maxLength": 120 },
         "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
         "resultSummary": { "type": "string", "maxLength": 500 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["patientId", "mrNumber", "patientName", "orderNo", "orderTime", "visitDate", "labType", "source", "referringDoctor", "status", "ownerId", "createdAt", "updatedAt"]
+      "required": ["patientId", "mrNumber", "patientName", "orderNo", "orderTime", "visitDate", "labType", "source", "referringDoctor", "status", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "Prescription": {
       "title": "Prescription",
-      "description": "Pharmacy prescription queue order",
+      "description": "Shared pharmacy prescription queue order",
       "type": "object",
       "properties": {
         "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -131,15 +157,16 @@
         "status": { "type": "string", "enum": ["incomplete", "dispensing", "completed"] },
         "visitDate": { "type": "string", "minLength": 8, "maxLength": 24 },
         "notes": { "type": "string", "maxLength": 400 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["patientId", "mrNumber", "patientName", "doctorName", "queueType", "items", "status", "visitDate", "ownerId", "createdAt", "updatedAt"]
+      "required": ["patientId", "mrNumber", "patientName", "doctorName", "queueType", "items", "status", "visitDate", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "Medication": {
       "title": "Medication",
-      "description": "Pharmacy medication & consumable supply catalog",
+      "description": "Shared pharmacy medication & consumable supply catalog",
       "type": "object",
       "properties": {
         "code": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -150,15 +177,16 @@
         "minStock": { "type": "number" },
         "price": { "type": "number" },
         "depot": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["code", "name", "category", "unit", "stock", "minStock", "price", "depot", "ownerId", "createdAt", "updatedAt"]
+      "required": ["code", "name", "category", "unit", "stock", "minStock", "price", "depot", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "Invoice": {
       "title": "Invoice",
-      "description": "Cashier invoice and payment record",
+      "description": "Shared cashier invoice and payment record",
       "type": "object",
       "properties": {
         "patientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -174,47 +202,29 @@
         "paidAmount": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["Unpaid", "Cash", "QRIS", "Card", "Transfer", "Insurance"] },
         "status": { "type": "string", "enum": ["unpaid", "partial", "paid_off"] },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["patientId", "invoiceNo", "mrNumber", "patientName", "doctorName", "category", "visitDate", "procedures", "medications", "totalAmount", "paidAmount", "paymentMethod", "status", "ownerId", "createdAt", "updatedAt"]
+      "required": ["patientId", "invoiceNo", "mrNumber", "patientName", "doctorName", "category", "visitDate", "procedures", "medications", "totalAmount", "paidAmount", "paymentMethod", "status", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "ClinicMeta": {
       "title": "ClinicMeta",
-      "description": "Per-user workspace seed sentinel",
+      "description": "Shared clinic workspace seed sentinel",
       "type": "object",
       "properties": {
         "seeded": { "type": "boolean" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["seeded", "ownerId", "createdAt", "updatedAt"]
-    },
-    "StaffMember": {
-      "title": "StaffMember",
-      "description": "Clinic staff login roster and role assignment",
-      "type": "object",
-      "properties": {
-        "staffCode": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
-        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "picRole": { "type": "string", "enum": ["PIC", "Doctor", "Nurse", "Pharmacist", "Cashier", "Lab Analyst"] },
-        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "shiftLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "pinHash": { "type": "string", "maxLength": 160 },
-        "pinConfigured": { "type": "boolean" },
-        "active": { "type": "boolean" },
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["staffCode", "email", "fullName", "picRole", "department", "shiftLabel", "pinHash", "pinConfigured", "active", "ownerId", "createdAt", "updatedAt"]
+      "required": ["seeded", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "ModuleOverride": {
       "title": "ModuleOverride",
-      "description": "Admin customization for built-in module labels and role visibility",
+      "description": "Admin customization for built-in module labels and role visibility across workspace",
       "type": "object",
       "properties": {
         "moduleKey": { "type": "string", "enum": ["registration", "emr", "laboratory", "pharmacy", "cashier", "sheets"] },
@@ -222,15 +232,16 @@
         "customDesc": { "type": "string", "maxLength": 160 },
         "allowedRoles": { "type": "array", "description": "Max 6 staff roles allowed to view this module" },
         "enabled": { "type": "boolean" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["moduleKey", "customLabel", "allowedRoles", "enabled", "ownerId", "createdAt", "updatedAt"]
+      "required": ["moduleKey", "customLabel", "allowedRoles", "enabled", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "CustomMenu": {
       "title": "CustomMenu",
-      "description": "Custom website menu created by clinic admin",
+      "description": "Custom website menu created by clinic admin for shared workspace",
       "type": "object",
       "properties": {
         "title": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -243,15 +254,16 @@
         "contentSummary": { "type": "string", "maxLength": 1000 },
         "enabled": { "type": "boolean" },
         "sortOrder": { "type": "number" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "shortLabel", "icon", "menuType", "allowedRoles", "enabled", "sortOrder", "ownerId", "createdAt", "updatedAt"]
+      "required": ["title", "shortLabel", "icon", "menuType", "allowedRoles", "enabled", "sortOrder", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     },
     "CustomMenuEntry": {
       "title": "CustomMenuEntry",
-      "description": "Checklist or operational entry inside a custom menu",
+      "description": "Shared checklist or operational entry inside a custom menu",
       "type": "object",
       "properties": {
         "menuId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -260,26 +272,12 @@
         "tag": { "type": "string", "maxLength": 60 },
         "checked": { "type": "boolean" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["menuId", "title", "checked", "updatedBy", "ownerId", "createdAt", "updatedAt"]
-    },
-    "ClinicSettings": {
-      "title": "ClinicSettings",
-      "description": "Local/Cloud Admin email, PIN hash, and login lock preference",
-      "type": "object",
-      "properties": {
-        "adminEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
-        "adminPinHash": { "type": "string", "maxLength": 160 },
-        "adminPinConfigured": { "type": "boolean" },
-        "requireStaffLoginOnStart": { "type": "boolean" },
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["adminEmail", "adminPinHash", "adminPinConfigured", "requireStaffLoginOnStart", "ownerId", "createdAt", "updatedAt"]
+      "required": ["menuId", "title", "checked", "updatedBy", "workspaceId", "ownerId", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -291,41 +289,41 @@
       "schema": { "$ref": "#/entities/UserPrivateInfo" },
       "description": "Clinic staff isolated PII"
     },
+    "/clinicMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/ClinicMember" },
+      "description": "Self-onboarded active staff membership in unified shared workspace"
+    },
     "/patients/{patientId}": {
       "schema": { "$ref": "#/entities/Patient" },
-      "description": "Patient master registry"
+      "description": "Unified shared patient master registry"
     },
     "/registrations/{registrationId}": {
       "schema": { "$ref": "#/entities/Registration" },
-      "description": "Patient visit registrations and queue status"
+      "description": "Unified shared patient visit registrations and queue status"
     },
     "/emrNotes/{noteId}": {
       "schema": { "$ref": "#/entities/EmrNote" },
-      "description": "Electronic medical record consultation notes"
+      "description": "Unified shared electronic medical record consultation notes"
     },
     "/labOrders/{orderId}": {
       "schema": { "$ref": "#/entities/LabOrder" },
-      "description": "Clinical laboratory orders"
+      "description": "Unified shared clinical laboratory orders"
     },
     "/prescriptions/{prescriptionId}": {
       "schema": { "$ref": "#/entities/Prescription" },
-      "description": "Pharmacy prescription queue"
+      "description": "Unified shared pharmacy prescription queue"
     },
     "/medications/{medId}": {
       "schema": { "$ref": "#/entities/Medication" },
-      "description": "Pharmacy stock and consumable supplies"
+      "description": "Unified shared pharmacy stock and consumable supplies"
     },
     "/invoices/{invoiceId}": {
       "schema": { "$ref": "#/entities/Invoice" },
-      "description": "Cashier invoices and payment tracking"
+      "description": "Unified shared cashier invoices and payment tracking"
     },
     "/clinicMeta/{metaId}": {
       "schema": { "$ref": "#/entities/ClinicMeta" },
-      "description": "Workspace initialization sentinel"
-    },
-    "/staffMembers/{staffId}": {
-      "schema": { "$ref": "#/entities/StaffMember" },
-      "description": "Per-staff clinic login accounts and roles"
+      "description": "Shared workspace initialization sentinel"
     },
     "/moduleOverrides/{overrideId}": {
       "schema": { "$ref": "#/entities/ModuleOverride" },
@@ -337,11 +335,7 @@
     },
     "/customMenuEntries/{entryId}": {
       "schema": { "$ref": "#/entities/CustomMenuEntry" },
-      "description": "Operational items belonging to a custom menu"
-    },
-    "/clinicSettings/{settingId}": {
-      "schema": { "$ref": "#/entities/ClinicSettings" },
-      "description": "Admin PIN hash and login policy per workspace"
+      "description": "Unified shared operational items belonging to a custom menu"
     }
   }
 }
