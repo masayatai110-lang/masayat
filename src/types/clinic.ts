@@ -1,13 +1,89 @@
-export type ModuleKey =
+export const ADMIN_EMAIL = 'masayatai110@gmail.com';
+
+export type BuiltinModuleKey =
   | 'overview'
   | 'registration'
   | 'emr'
   | 'laboratory'
   | 'pharmacy'
   | 'cashier'
-  | 'sheets';
+  | 'sheets'
+  | 'admin';
+
+export type ModuleKey = BuiltinModuleKey | `custom:${string}`;
 
 export type PicRole = 'PIC' | 'Doctor' | 'Nurse' | 'Pharmacist' | 'Cashier' | 'Lab Analyst';
+
+export type CustomMenuType = 'checklist' | 'board' | 'link';
+export type CustomMenuIconKey =
+  | 'FileText'
+  | 'ClipboardCheck'
+  | 'CalendarClock'
+  | 'Link2'
+  | 'Building2'
+  | 'ShieldCheck'
+  | 'HeartPulse'
+  | 'BookOpen'
+  | 'FolderKanban'
+  | 'Bell';
+
+export interface StaffMemberRecord {
+  id: string;
+  staffCode: string;
+  email: string;
+  fullName: string;
+  picRole: PicRole;
+  department: string;
+  shiftLabel: string;
+  pinHash: string;
+  pinConfigured: boolean;
+  active: boolean;
+  ownerId?: string;
+}
+
+export interface ModuleOverrideRecord {
+  id: string;
+  moduleKey: 'registration' | 'emr' | 'laboratory' | 'pharmacy' | 'cashier' | 'sheets';
+  customLabel: string;
+  customDesc: string;
+  allowedRoles: PicRole[];
+  enabled: boolean;
+  ownerId?: string;
+}
+
+export interface CustomMenuRecord {
+  id: string;
+  title: string;
+  shortLabel: string;
+  description: string;
+  icon: CustomMenuIconKey;
+  menuType: CustomMenuType;
+  allowedRoles: PicRole[];
+  externalUrl: string;
+  contentSummary: string;
+  enabled: boolean;
+  sortOrder: number;
+  ownerId?: string;
+}
+
+export interface CustomMenuEntryRecord {
+  id: string;
+  menuId: string;
+  title: string;
+  detail: string;
+  tag: string;
+  checked: boolean;
+  updatedBy: string;
+  ownerId?: string;
+}
+
+export interface ClinicSettingsRecord {
+  adminEmail: string;
+  adminPinHash: string;
+  adminPinConfigured: boolean;
+  requireStaffLoginOnStart: boolean;
+  ownerId?: string;
+}
 
 export type VisitStatus = 'pending' | 'confirmed' | 'waiting' | 'engaged' | 'succeed';
 

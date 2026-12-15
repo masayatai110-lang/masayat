@@ -16,4 +16,7 @@ export const DIRTY_DOZEN_CASES = [
   { id: 10, name: 'Terminal paid_off invoice status regression', expected: 'PERMISSION_DENIED', collection: 'invoices' },
   { id: 11, name: 'Cross-owner patient list query without ownerId filter', expected: 'PERMISSION_DENIED', collection: 'patients' },
   { id: 12, name: 'Cross-user private PII read', expected: 'PERMISSION_DENIED', collection: 'users/private' },
+  { id: 13, name: 'Orphaned customMenuEntry without parent customMenu', expected: 'PERMISSION_DENIED', collection: 'customMenuEntries' },
+  { id: 14, name: 'Invalid role name in customMenus allowedRoles list', expected: 'PERMISSION_DENIED', collection: 'customMenus' },
+  { id: 15, name: 'Non-admin email attempting to persist clinic patient record in cloud', expected: 'PERMISSION_DENIED', collection: 'patients' },
 ] as const;

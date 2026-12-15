@@ -50,6 +50,17 @@ service cloud.firestore {
       return isValidId(patientId) && existsAfter(/databases/$(database)/documents/patients/$(patientId));
     }
 
+    function isValidRoleList(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 6
+        && arr.hasOnly(['PIC', 'Doctor', 'Nurse', 'Pharmacist', 'Cashier', 'Lab Analyst']);
+    }
+
+    function customMenuExistsAfter(menuId) {
+      return isValidId(menuId) && existsAfter(/databases/$(database)/documents/customMenus/$(menuId));
+    }
+
     // --- Validation Blueprints (Anti-Update-Gap) ---
     function isValidUserProfile(data, uid) {
       return data.keys().hasAll(['uid', 'displayName', 'picRole', 'branch', 'role', 'createdAt', 'updatedAt'])
@@ -223,34 +234,105 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- Collection Rules ---
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['staffCode', 'email', 'fullName', 'picRole', 'department', 'shiftLabel', 'pinHash', 'pinConfigured', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['staffCode', 'email', 'fullName', 'picRole', 'department', 'shiftLabel', 'pinHash', 'pinConfigured', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && isStringBounded(data.staffCode, 2, 32)
+        && data.staffCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && isStringBounded(data.email, 5, 160)
+        && isStringBounded(data.fullName, 1, 120)
+        && data.picRole in ['PIC', 'Doctor', 'Nurse', 'Pharmacist', 'Cashier', 'Lab Analyst']
+        && isStringBounded(data.department, 1, 80)
+        && isStringBounded(data.shiftLabel, 1, 80)
+        && isStringBounded(data.pinHash, 0, 160)
+        && data.pinConfigured is bool
+        && data.active is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModuleOverride(data) {
+      return data.keys().hasAll(['moduleKey', 'customLabel', 'customDesc', 'allowedRoles', 'enabled', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['moduleKey', 'customLabel', 'customDesc', 'allowedRoles', 'enabled', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.moduleKey in ['registration', 'emr', 'laboratory', 'pharmacy', 'cashier', 'sheets']
+        && isStringBounded(data.customLabel, 1, 60)
+        && isStringBounded(data.customDesc, 0, 160)
+        && isValidRoleList(data.allowedRoles)
+        && data.enabled is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomMenu(data) {
+      return data.keys().hasAll(['title', 'shortLabel', 'description', 'icon', 'menuType', 'allowedRoles', 'externalUrl', 'contentSummary', 'enabled', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'shortLabel', 'description', 'icon', 'menuType', 'allowedRoles', 'externalUrl', 'contentSummary', 'enabled', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'])
+        && isStringBounded(data.title, 1, 80)
+        && isStringBounded(data.shortLabel, 1, 24)
+        && isStringBounded(data.description, 0, 200)
+        && isStringBounded(data.icon, 1, 40)
+        && data.menuType in ['checklist', 'board', 'link']
+        && isValidRoleList(data.allowedRoles)
+        && isStringBounded(data.externalUrl, 0, 300)
+        && isStringBounded(data.contentSummary, 0, 1000)
+        && data.enabled is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomMenuEntry(data) {
+      return data.keys().hasAll(['menuId', 'title', 'detail', 'tag', 'checked', 'updatedBy', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['menuId', 'title', 'detail', 'tag', 'checked', 'updatedBy', 'ownerId', 'createdAt', 'updatedAt'])
+        && isValidId(data.menuId)
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.detail, 0, 500)
+        && isStringBounded(data.tag, 0, 60)
+        && data.checked is bool
+        && isStringBounded(data.updatedBy, 1, 100)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicSettings(data) {
+      return data.keys().hasAll(['adminEmail', 'adminPinHash', 'adminPinConfigured', 'requireStaffLoginOnStart', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['adminEmail', 'adminPinHash', 'adminPinConfigured', 'requireStaffLoginOnStart', 'ownerId', 'createdAt', 'updatedAt'])
+        && isStringBounded(data.adminEmail, 5, 160)
+        && isStringBounded(data.adminPinHash, 0, 160)
+        && data.adminPinConfigured is bool
+        && data.requireStaffLoginOnStart is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules (Cloud Storage Restricted Exclusively to Verified Admin Email) ---
 
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerified()
+      allow create: if isAdmin()
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && isOwner(userId)
-        && incoming().role == 'staff'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'picRole', 'branch', 'role', 'updatedAt'])) ||
-          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'picRole', 'branch', 'updatedAt']))
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'picRole', 'branch', 'role', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(userId);
 
       match /private/{docId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
-        allow create: if isVerified()
+        allow list: if isAdmin();
+        allow create: if isAdmin()
           && isValidId(userId)
           && isValidId(docId)
           && isValidUserPrivate(incoming())
@@ -258,188 +340,172 @@ service cloud.firestore {
           && incoming().ownerId == request.auth.uid
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isVerified()
+        allow update: if isAdmin()
           && isValidId(userId)
           && isValidId(docId)
           && isValidUserPrivate(incoming())
-          && (isOwner(userId) || isAdmin())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
-        allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
       }
     }
 
     match /patients/{patientId} {
-      allow get: if isSignedIn() && isValidId(patientId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(patientId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(patientId)
         && isValidPatient(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(patientId)
         && isValidPatient(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'dob', 'gender', 'phone', 'insurance', 'address', 'updatedAt']);
-      allow delete: if isVerified() && isValidId(patientId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin() && isValidId(patientId) && existing().ownerId == request.auth.uid;
     }
 
     match /registrations/{registrationId} {
-      allow get: if isSignedIn() && isValidId(registrationId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(registrationId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(registrationId)
         && isValidRegistration(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && patientExistsAfter(incoming().patientId);
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(registrationId)
         && isValidRegistration(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().patientId == existing().patientId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (existing().status != 'succeed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'doctorName', 'notes', 'updatedAt']))
-        );
-      allow delete: if isVerified() && isValidId(registrationId) && (existing().ownerId == request.auth.uid || isAdmin());
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'doctorName', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(registrationId) && existing().ownerId == request.auth.uid;
     }
 
     match /emrNotes/{noteId} {
-      allow get: if isSignedIn() && isValidId(noteId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(noteId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(noteId)
         && isValidEmrNote(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && patientExistsAfter(incoming().patientId);
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(noteId)
         && isValidEmrNote(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().patientId == existing().patientId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (existing().status != 'signed' && incoming().diff(existing()).affectedKeys().hasOnly(['chiefComplaint', 'vitalBp', 'vitalHr', 'vitalTemp', 'vitalSpo2', 'diagnosis', 'procedures', 'medications', 'clinicalNotes', 'status', 'updatedAt']))
-        );
-      allow delete: if isVerified() && isValidId(noteId) && (existing().ownerId == request.auth.uid || isAdmin());
+        && incoming().diff(existing()).affectedKeys().hasOnly(['chiefComplaint', 'vitalBp', 'vitalHr', 'vitalTemp', 'vitalSpo2', 'diagnosis', 'procedures', 'medications', 'clinicalNotes', 'status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(noteId) && existing().ownerId == request.auth.uid;
     }
 
     match /labOrders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(orderId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(orderId)
         && isValidLabOrder(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && patientExistsAfter(incoming().patientId);
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(orderId)
         && isValidLabOrder(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().patientId == existing().patientId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (existing().status != 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultSummary', 'updatedAt']))
-        );
-      allow delete: if isVerified() && isValidId(orderId) && (existing().ownerId == request.auth.uid || isAdmin());
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultSummary', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId) && existing().ownerId == request.auth.uid;
     }
 
     match /prescriptions/{prescriptionId} {
-      allow get: if isSignedIn() && isValidId(prescriptionId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(prescriptionId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(prescriptionId)
         && isValidPrescription(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && patientExistsAfter(incoming().patientId);
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(prescriptionId)
         && isValidPrescription(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().patientId == existing().patientId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (existing().status != 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'items', 'notes', 'updatedAt']))
-        );
-      allow delete: if isVerified() && isValidId(prescriptionId) && (existing().ownerId == request.auth.uid || isAdmin());
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'items', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(prescriptionId) && existing().ownerId == request.auth.uid;
     }
 
     match /medications/{medId} {
-      allow get: if isSignedIn() && isValidId(medId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(medId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(medId)
         && isValidMedication(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(medId)
         && isValidMedication(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'minStock', 'price', 'depot', 'updatedAt']);
-      allow delete: if isVerified() && isValidId(medId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin() && isValidId(medId) && existing().ownerId == request.auth.uid;
     }
 
     match /invoices/{invoiceId} {
-      allow get: if isSignedIn() && isValidId(invoiceId) && ((resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(invoiceId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && patientExistsAfter(incoming().patientId);
-      allow update: if isVerified()
+      allow update: if isAdmin()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
-        && (existing().ownerId == request.auth.uid || isAdmin())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().patientId == existing().patientId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (existing().status != 'paid_off' && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'paymentMethod', 'status', 'category', 'updatedAt']))
-        );
-      allow delete: if isVerified() && isValidId(invoiceId) && (existing().ownerId == request.auth.uid || isAdmin());
+        && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'paymentMethod', 'status', 'category', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(invoiceId) && existing().ownerId == request.auth.uid;
     }
 
     match /clinicMeta/{metaId} {
-      allow get: if isSignedIn() && isValidId(metaId) && (metaId == request.auth.uid + '_seed' || (resource != null && resource.data.ownerId == request.auth.uid) || isAdmin());
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
-      allow create: if isVerified()
+      allow get: if isAdmin() && isValidId(metaId) && (metaId == request.auth.uid + '_seed' || (resource != null && resource.data.ownerId == request.auth.uid));
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
         && isValidId(metaId)
         && isValidClinicMeta(incoming())
         && incoming().ownerId == request.auth.uid
@@ -448,11 +514,115 @@ service cloud.firestore {
       allow update: if isAdmin()
         && isValidId(metaId)
         && isValidClinicMeta(incoming())
+        && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(metaId);
+      allow delete: if isAdmin() && isValidId(metaId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /staffMembers/{staffId} {
+      allow get: if isAdmin() && isValidId(staffId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(staffId)
+        && isValidStaffMember(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(staffId)
+        && isValidStaffMember(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['staffCode', 'email', 'fullName', 'picRole', 'department', 'shiftLabel', 'pinHash', 'pinConfigured', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(staffId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /moduleOverrides/{overrideId} {
+      allow get: if isAdmin() && isValidId(overrideId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(overrideId)
+        && isValidModuleOverride(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(overrideId)
+        && isValidModuleOverride(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().moduleKey == existing().moduleKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['customLabel', 'customDesc', 'allowedRoles', 'enabled', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(overrideId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /customMenus/{menuId} {
+      allow get: if isAdmin() && isValidId(menuId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(menuId)
+        && isValidCustomMenu(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(menuId)
+        && isValidCustomMenu(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shortLabel', 'description', 'icon', 'menuType', 'allowedRoles', 'externalUrl', 'contentSummary', 'enabled', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(menuId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /customMenuEntries/{entryId} {
+      allow get: if isAdmin() && isValidId(entryId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(entryId)
+        && isValidCustomMenuEntry(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && customMenuExistsAfter(incoming().menuId);
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidCustomMenuEntry(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().menuId == existing().menuId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'detail', 'tag', 'checked', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /clinicSettings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId) && (settingId == request.auth.uid + '_settings' || (resource != null && resource.data.ownerId == request.auth.uid));
+      allow list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidClinicSettings(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidClinicSettings(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['adminEmail', 'adminPinHash', 'adminPinConfigured', 'requireStaffLoginOnStart', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settingId) && existing().ownerId == request.auth.uid;
     }
   }
 }

@@ -191,6 +191,95 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["seeded", "ownerId", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Clinic staff login roster and role assignment",
+      "type": "object",
+      "properties": {
+        "staffCode": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "picRole": { "type": "string", "enum": ["PIC", "Doctor", "Nurse", "Pharmacist", "Cashier", "Lab Analyst"] },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shiftLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "pinHash": { "type": "string", "maxLength": 160 },
+        "pinConfigured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffCode", "email", "fullName", "picRole", "department", "shiftLabel", "pinHash", "pinConfigured", "active", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ModuleOverride": {
+      "title": "ModuleOverride",
+      "description": "Admin customization for built-in module labels and role visibility",
+      "type": "object",
+      "properties": {
+        "moduleKey": { "type": "string", "enum": ["registration", "emr", "laboratory", "pharmacy", "cashier", "sheets"] },
+        "customLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "customDesc": { "type": "string", "maxLength": 160 },
+        "allowedRoles": { "type": "array", "description": "Max 6 staff roles allowed to view this module" },
+        "enabled": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["moduleKey", "customLabel", "allowedRoles", "enabled", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CustomMenu": {
+      "title": "CustomMenu",
+      "description": "Custom website menu created by clinic admin",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shortLabel": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "description": { "type": "string", "maxLength": 200 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "menuType": { "type": "string", "enum": ["checklist", "board", "link"] },
+        "allowedRoles": { "type": "array", "description": "Max 6 staff roles allowed to view this custom menu" },
+        "externalUrl": { "type": "string", "maxLength": 300 },
+        "contentSummary": { "type": "string", "maxLength": 1000 },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "shortLabel", "icon", "menuType", "allowedRoles", "enabled", "sortOrder", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CustomMenuEntry": {
+      "title": "CustomMenuEntry",
+      "description": "Checklist or operational entry inside a custom menu",
+      "type": "object",
+      "properties": {
+        "menuId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "tag": { "type": "string", "maxLength": 60 },
+        "checked": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["menuId", "title", "checked", "updatedBy", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ClinicSettings": {
+      "title": "ClinicSettings",
+      "description": "Local/Cloud Admin email, PIN hash, and login lock preference",
+      "type": "object",
+      "properties": {
+        "adminEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "adminPinHash": { "type": "string", "maxLength": 160 },
+        "adminPinConfigured": { "type": "boolean" },
+        "requireStaffLoginOnStart": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminEmail", "adminPinHash", "adminPinConfigured", "requireStaffLoginOnStart", "ownerId", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -233,6 +322,26 @@
     "/clinicMeta/{metaId}": {
       "schema": { "$ref": "#/entities/ClinicMeta" },
       "description": "Workspace initialization sentinel"
+    },
+    "/staffMembers/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Per-staff clinic login accounts and roles"
+    },
+    "/moduleOverrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/ModuleOverride" },
+      "description": "Admin built-in module customization per role"
+    },
+    "/customMenus/{menuId}": {
+      "schema": { "$ref": "#/entities/CustomMenu" },
+      "description": "Custom dynamic clinic menus configured by admin"
+    },
+    "/customMenuEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/CustomMenuEntry" },
+      "description": "Operational items belonging to a custom menu"
+    },
+    "/clinicSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/ClinicSettings" },
+      "description": "Admin PIN hash and login policy per workspace"
     }
   }
 }

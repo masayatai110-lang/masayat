@@ -5,41 +5,73 @@ import {
   CreditCard,
   FileSpreadsheet,
   FlaskConical,
+  KeyRound,
   LayoutDashboard,
+  Lock,
   LogIn,
   LogOut,
   Menu,
   Pill,
   Search,
+  Settings,
+  ShieldCheck,
   Stethoscope,
   UserCheck,
   X,
 } from 'lucide-react';
 import { ClinicLogo } from './ClinicLogo';
+import { CustomMenuIcon } from './CustomIcon';
 import { ModalSheet } from './ModalSheet';
-import { getRoleAccess } from '../config/roleAccess';
+import {
+  getBuiltinModuleDisplay,
+  getEffectiveRoleAccess,
+  type CustomizableBuiltinKey,
+} from '../config/roleAccess';
 import { useClinic } from '../context/ClinicContext';
-import type { ModuleKey, PicRole } from '../types/clinic';
+import { ADMIN_EMAIL, type ModuleKey, type PicRole } from '../types/clinic';
 
 interface AppShellProps {
   activeModule: ModuleKey;
   onSelectModule: (mod: ModuleKey) => void;
   globalSearch: string;
   onGlobalSearchChange: (val: string) => void;
+  onOpenAuthModal: (tab?: 'staff' | 'admin') => void;
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: { key: ModuleKey; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: 'overview', label: 'Ringkasan Klinik', shortLabel: 'Ringkasan', icon: LayoutDashboard },
-  { key: 'registration', label: 'Registrasi', shortLabel: 'Registrasi', icon: ClipboardList },
-  { key: 'emr', label: 'Rekam Medis (EMR)', shortLabel: 'EMR', icon: Stethoscope },
-  { key: 'laboratory', label: 'Laboratorium Klinik', shortLabel: 'Lab', icon: FlaskConical },
-  { key: 'pharmacy', label: 'Farmasi', shortLabel: 'Farmasi', icon: Pill },
-  { key: 'cashier', label: 'Kasir & Pembayaran', shortLabel: 'Kasir', icon: CreditCard },
-  { key: 'sheets', label: 'Google Sheets', shortLabel: 'Sheets', icon: FileSpreadsheet },
+interface ResolvedNavItem {
+  key: ModuleKey;
+  label: string;
+  shortLabel: string;
+  renderIcon: (className: string) => React.ReactNode;
+  isCustom?: boolean;
+}
+
+const BUILTIN_ORDER: CustomizableBuiltinKey[] = [
+  'registration',
+  'emr',
+  'laboratory',
+  'pharmacy',
+  'cashier',
+  'sheets',
 ];
 
-const MOBILE_BOTTOM_TABS: ModuleKey[] = ['registration', 'emr', 'laboratory', 'pharmacy', 'cashier'];
+const BUILTIN_ICONS: Record<CustomizableBuiltinKey, React.ComponentType<{ className?: string }>> = {
+  registration: ClipboardList,
+  emr: Stethoscope,
+  laboratory: FlaskConical,
+  pharmacy: Pill,
+  cashier: CreditCard,
+  sheets: FileSpreadsheet,
+};
+
+const MOBILE_PREFERRED_TABS: ModuleKey[] = [
+  'registration',
+  'emr',
+  'laboratory',
+  'pharmacy',
+  'cashier',
+];
 
 const PIC_ROLES: PicRole[] = ['PIC', 'Doctor', 'Nurse', 'Pharmacist', 'Cashier', 'Lab Analyst'];
 
@@ -48,15 +80,27 @@ export function AppShell({
   onSelectModule,
   globalSearch,
   onGlobalSearchChange,
+  onOpenAuthModal,
   children,
 }: AppShellProps) {
   const {
     user,
     isCloudMode,
+    isCloudAdmin,
     isSigningIn,
     cloudSeeded,
     picRole,
     setPicRole,
+    canSwitchPreviewRole,
+    activeStaff,
+    activeSessionEmail,
+    isAdminMode,
+    moduleOverrides,
+    customMenus,
+    exportAllToExcel,
+    lockScreen,
+    logoutStaff,
+    logoutLocalAdmin,
     signIn,
     signOut,
     seedCloudWorkspace,
@@ -70,22 +114,75 @@ export function AppShell({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const roleAccess = getRoleAccess(picRole);
-  const visibleNavItems = NAV_ITEMS.filter((item) => roleAccess.allowedModules.includes(item.key));
+  const roleAccess = getEffectiveRoleAccess(picRole, moduleOverrides, customMenus, isAdminMode);
 
-  const mobileBottomKeys: ModuleKey[] =
-    picRole === 'PIC'
-      ? MOBILE_BOTTOM_TABS
-      : visibleNavItems.slice(0, 5).map((item) => item.key);
+  const builtinNavItems: ResolvedNavItem[] = BUILTIN_ORDER.filter((key) =>
+    roleAccess.allowedModules.includes(key)
+  ).map((key) => {
+    const display = getBuiltinModuleDisplay(key, moduleOverrides);
+    const Icon = BUILTIN_ICONS[key];
+    return {
+      key,
+      label: display.label,
+      shortLabel: display.shortLabel,
+      renderIcon: (className) => <Icon className={className} />,
+    };
+  });
+
+  const customNavItems: ResolvedNavItem[] = [...customMenus]
+    .filter(
+      (menu) =>
+        menu.enabled && roleAccess.allowedModules.includes(`custom:${menu.id}` as ModuleKey)
+    )
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((menu) => ({
+      key: `custom:${menu.id}` as ModuleKey,
+      label: menu.title,
+      shortLabel: menu.shortLabel || menu.title.slice(0, 14),
+      renderIcon: (className) => <CustomMenuIcon iconKey={menu.icon} className={className} />,
+      isCustom: true,
+    }));
+
+  const visibleNavItems: ResolvedNavItem[] = [
+    {
+      key: 'overview',
+      label: 'Ringkasan Klinik',
+      shortLabel: 'Ringkasan',
+      renderIcon: (className) => <LayoutDashboard className={className} />,
+    },
+    ...builtinNavItems,
+    ...customNavItems,
+    ...(roleAccess.allowedModules.includes('admin')
+      ? [
+          {
+            key: 'admin' as ModuleKey,
+            label: 'Admin & Menu Custom',
+            shortLabel: 'Admin',
+            renderIcon: (className: string) => <Settings className={className} />,
+          },
+        ]
+      : []),
+  ];
+
+  const preferredPicItems = MOBILE_PREFERRED_TABS.map((key) =>
+    visibleNavItems.find((item) => item.key === key)
+  ).filter((item): item is ResolvedNavItem => Boolean(item));
+
+  const mobileBottomItems: ResolvedNavItem[] =
+    picRole === 'PIC' && preferredPicItems.length >= 2
+      ? preferredPicItems.slice(0, 5)
+      : visibleNavItems.slice(0, 5);
 
   const mobileGridColsClass =
-    mobileBottomKeys.length <= 2
-      ? 'grid-cols-2'
-      : mobileBottomKeys.length === 3
-        ? 'grid-cols-3'
-        : mobileBottomKeys.length === 4
-          ? 'grid-cols-4'
-          : 'grid-cols-5';
+    mobileBottomItems.length <= 1
+      ? 'grid-cols-1'
+      : mobileBottomItems.length === 2
+        ? 'grid-cols-2'
+        : mobileBottomItems.length === 3
+          ? 'grid-cols-3'
+          : mobileBottomItems.length === 4
+            ? 'grid-cols-4'
+            : 'grid-cols-5';
 
   const activeQueueCount = registrations.filter((r) => r.status !== 'succeed').length;
   const unpaidCount = invoices.filter((i) => i.status !== 'paid_off').length;
@@ -98,7 +195,8 @@ export function AppShell({
     return 0;
   };
 
-  const activeLabel = NAV_ITEMS.find((n) => n.key === activeModule)?.label ?? 'Gili Emergency Medical Clinic';
+  const activeLabel =
+    visibleNavItems.find((n) => n.key === activeModule)?.label ?? 'Gili Emergency Medical Clinic';
 
   return (
     <div className="min-h-viewport bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
@@ -122,7 +220,6 @@ export function AppShell({
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Menu utama klinik">
           {visibleNavItems.map((item) => {
-            const Icon = item.icon;
             const active = activeModule === item.key;
             const count = getBadgeCount(item.key);
             return (
@@ -137,43 +234,87 @@ export function AppShell({
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                  {item.renderIcon(
+                    `w-4 h-4 shrink-0 ${active ? 'text-sky-600' : 'text-slate-400'}`
+                  )}
                   <span className="truncate">{item.label}</span>
                 </span>
-                {count > 0 && (
+                {count > 0 ? (
                   <span className="font-mono tabular-nums text-xs text-slate-500 shrink-0">
                     {count}
                   </span>
-                )}
+                ) : item.isCustom ? (
+                  <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                    Custom
+                  </span>
+                ) : null}
               </button>
             );
           })}
         </nav>
 
-        {/* Cloud Sync / Staff Footer Card */}
+        {/* Staff Session, Local Admin & Cloud/Excel Storage Footer */}
         <div className="p-3 border-t border-slate-200 space-y-2">
-          <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-800">
-              <span className="truncate">{picRole}</span>
+              <span className="truncate">
+                {activeStaff ? activeStaff.fullName : isAdminMode ? 'Admin Klinik' : picRole}
+              </span>
               <span className="text-[11px] font-normal text-sky-700 shrink-0">
                 {roleAccess.badgeText}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-              {roleAccess.scopeDescription}
+            <p className="text-[11px] font-mono text-slate-600 truncate">
+              {activeSessionEmail || '-'}
             </p>
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal('staff')}
+                className="flex-1 py-1.5 px-2 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-100 transition-colors truncate"
+              >
+                {activeStaff ? 'Ganti Email' : 'Login Staf'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  isAdminMode ? onSelectModule('admin') : onOpenAuthModal('admin')
+                }
+                className={`flex-1 py-1.5 px-2 text-[11px] font-medium rounded-md border transition-colors truncate ${
+                  isAdminMode
+                    ? 'text-slate-900 bg-amber-50 border-amber-200 hover:bg-amber-100'
+                    : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {isAdminMode ? 'Kelola Menu' : 'Admin Email'}
+              </button>
+            </div>
           </div>
 
-          <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
             <div className="flex items-center gap-2 text-xs font-medium text-slate-800">
               <Activity className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               <span className="truncate">
-                {isCloudMode ? 'Firestore Cloud Aktif' : 'Mode Penyimpanan Lokal'}
+                {isCloudAdmin ? 'Cloud Admin Aktif' : 'Lokal · Cadangan Excel'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1 truncate">
-              {user ? user.email : 'Masuk akun Google untuk sinkronisasi'}
+            <p className="text-[11px] text-slate-500 truncate">
+              {isCloudAdmin
+                ? `Cloud: ${user?.email}`
+                : user && !isCloudAdmin
+                  ? `${user.email} (Non-Admin · Lokal)`
+                  : `Cloud khusus ${ADMIN_EMAIL}`}
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                exportAllToExcel();
+              }}
+              className="w-full py-1.5 px-2.5 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 transition-colors"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span>Ekspor Excel (.xlsx)</span>
+            </button>
           </div>
 
           {isCloudMode && !cloudSeeded && (
@@ -190,8 +331,8 @@ export function AppShell({
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* Top Bar (3-zone contract, <=56px on mobile) */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 h-14 lg:h-16 px-4 lg:px-6 flex items-center justify-between gap-4 lg:gap-8">
+        {/* Top Bar (3-zone contract) */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 h-14 lg:h-16 px-4 lg:px-6 flex items-center justify-between gap-3 lg:gap-6">
           {/* Zone 1: Brand / Active Module */}
           <div className="flex items-center gap-3 min-w-0 shrink-0">
             <button
@@ -227,32 +368,71 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Zone 3: Staff Role & Auth Action */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <select
-                value={picRole}
-                onChange={(e) => setPicRole(e.target.value as PicRole)}
-                aria-label="Pilih peran staf"
-                className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none cursor-pointer"
+          {/* Zone 3: Staff Role, Staff/Admin Login & Cloud Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            {canSwitchPreviewRole ? (
+              <div className="hidden sm:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <UserCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <select
+                  value={picRole}
+                  onChange={(e) => setPicRole(e.target.value as PicRole)}
+                  aria-label="Pilih peran staf"
+                  className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none cursor-pointer"
+                >
+                  {PIC_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div
+                className="hidden sm:flex items-center gap-1.5 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-sky-800"
+                title="Peran dikunci sesuai akun tenaga kerja yang login"
               >
-                {PIC_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <UserCheck className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                <span className="truncate max-w-[140px]">
+                  {activeStaff ? `${activeStaff.staffCode} · ${picRole}` : picRole}
+                </span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onOpenAuthModal('staff')}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              title="Login Email Tenaga Kerja atau Admin"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <span className="hidden sm:inline max-w-[140px] truncate">
+                {activeStaff
+                  ? activeStaff.fullName
+                  : activeSessionEmail || 'Login Email'}
+              </span>
+            </button>
+
+            {(activeStaff || isAdminMode) && (
+              <button
+                type="button"
+                onClick={lockScreen}
+                aria-label="Kunci layar dan ganti akun"
+                title="Kunci layar & ganti akun"
+                className="hidden sm:inline-flex min-h-[40px] w-10 items-center justify-center text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors shrink-0"
+              >
+                <Lock className="w-3.5 h-3.5" />
+              </button>
+            )}
 
             {user ? (
               <button
                 type="button"
                 onClick={signOut}
-                className="min-h-[40px] inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[40px] inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                title={`Keluar Google (${user.email})`}
               >
-                <span className="hidden sm:inline max-w-[120px] truncate">
-                  {user.displayName || user.email}
+                <span className="hidden xl:inline max-w-[130px] truncate">
+                  {isCloudAdmin ? user.email : `${user.email} (Non-Admin)`}
                 </span>
                 <LogOut className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               </button>
@@ -261,10 +441,13 @@ export function AppShell({
                 type="button"
                 onClick={signIn}
                 disabled={isSigningIn}
-                className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                title={`Masuk Cloud khusus email Admin (${ADMIN_EMAIL})`}
               >
                 <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span>{isSigningIn ? 'Menghubungkan...' : 'Masuk Cloud'}</span>
+                <span className="hidden sm:inline">
+                  {isSigningIn ? 'Menghubungkan...' : 'Cloud Admin'}
+                </span>
               </button>
             )}
 
@@ -298,7 +481,7 @@ export function AppShell({
         <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
 
-      {/* Mobile Drawer Menu (Ringkasan, Peran Staf, Cloud Sync) */}
+      {/* Mobile Drawer Menu (Ringkasan, Custom Menus, Staff Login, Admin Host) */}
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden bg-slate-900/50 backdrop-blur-xs flex justify-end overscroll-contain"
@@ -327,7 +510,6 @@ export function AppShell({
 
             <div className="py-4 space-y-1 flex-1 overflow-y-auto">
               {visibleNavItems.map((item) => {
-                const Icon = item.icon;
                 const active = activeModule === item.key;
                 return (
                   <button
@@ -341,9 +523,9 @@ export function AppShell({
                       active ? 'bg-sky-50 text-sky-700' : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="flex items-center gap-3">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
+                    <span className="flex items-center gap-3 min-w-0">
+                      {item.renderIcon('w-4 h-4 shrink-0')}
+                      <span className="truncate">{item.label}</span>
                     </span>
                     {getBadgeCount(item.key) > 0 && (
                       <span className="font-mono tabular-nums text-xs text-slate-500">
@@ -355,22 +537,113 @@ export function AppShell({
               })}
 
               <div className="pt-4 mt-4 border-t border-slate-200 space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Peran Staf Aktif (PIC)
-                  </label>
-                  <select
-                    value={picRole}
-                    onChange={(e) => setPicRole(e.target.value as PicRole)}
-                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="text-xs font-semibold text-slate-800">
+                    {activeStaff ? `${activeStaff.fullName} (${activeStaff.picRole})` : `Peran: ${picRole}`}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-600 truncate">
+                    {activeSessionEmail || '-'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenAuthModal('staff');
+                      }}
+                      className="min-h-[40px] px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+                    >
+                      {activeStaff ? 'Ganti Email' : 'Login Staf'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        if (isAdminMode) {
+                          onSelectModule('admin');
+                        } else {
+                          onOpenAuthModal('admin');
+                        }
+                      }}
+                      className="min-h-[40px] px-2.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg inline-flex items-center justify-center gap-1"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
+                      <span>{isAdminMode ? 'Admin Menu' : 'Admin Email'}</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportAllToExcel();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full min-h-[40px] px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg inline-flex items-center justify-center gap-1.5"
                   >
-                    {PIC_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
+                    <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                    <span>Ekspor Semua ke Excel (.xlsx)</span>
+                  </button>
+
+                  {(activeStaff || isAdminMode) && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          lockScreen();
+                        }}
+                        className="flex-1 min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg inline-flex items-center justify-center gap-1.5"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Kunci Layar</span>
+                      </button>
+                      {activeStaff && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            logoutStaff();
+                            setMobileMenuOpen(false);
+                          }}
+                          className="flex-1 min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg"
+                        >
+                          Keluar Staf
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {isAdminMode && !isCloudAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        logoutLocalAdmin();
+                        setMobileMenuOpen(false);
+                      }}
+                      className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg"
+                    >
+                      Keluar Mode Admin Host
+                    </button>
+                  )}
                 </div>
+
+                {canSwitchPreviewRole && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Peran Tampilan Aktif (PIC / Admin)
+                    </label>
+                    <select
+                      value={picRole}
+                      onChange={(e) => setPicRole(e.target.value as PicRole)}
+                      className="w-full min-h-[44px] px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
+                    >
+                      {PIC_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {isCloudMode && !cloudSeeded && (
                   <button
@@ -396,21 +669,19 @@ export function AppShell({
         aria-label="Navigasi cepat HP"
       >
         <div className={`grid ${mobileGridColsClass} h-16 items-center`}>
-          {mobileBottomKeys.map((key) => {
-            const item = NAV_ITEMS.find((n) => n.key === key)!;
-            const Icon = item.icon;
-            const active = activeModule === key;
+          {mobileBottomItems.map((item) => {
+            const active = activeModule === item.key;
             return (
               <button
-                key={key}
+                key={item.key}
                 type="button"
-                onClick={() => onSelectModule(key)}
+                onClick={() => onSelectModule(item.key)}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
                   active ? 'text-sky-600' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
-                <span className="text-[11px] font-medium leading-none tracking-tight whitespace-nowrap">
+                {item.renderIcon(`w-5 h-5 ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`)}
+                <span className="text-[11px] font-medium leading-none tracking-tight whitespace-nowrap truncate max-w-full px-0.5">
                   {item.shortLabel}
                 </span>
               </button>
