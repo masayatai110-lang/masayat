@@ -99,6 +99,7 @@ export function AppShell({
     switchBackToAdmin,
     lockScreen,
     signIn,
+    signInRedirect,
     signOut,
     seedCloudWorkspace,
     authHelpNotice,
@@ -681,8 +682,15 @@ export function AppShell({
           <div className="space-y-4">
             <p className="text-sm text-slate-700 leading-relaxed">{authHelpNotice.message}</p>
 
+            {(authHelpNotice.code || authHelpNotice.currentHost) && (
+              <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg font-mono text-xs text-amber-950 break-all">
+                Kode: {authHelpNotice.code || '-'}
+                {authHelpNotice.currentHost ? ` · Domain: ${authHelpNotice.currentHost}` : ''}
+              </div>
+            )}
+
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2 text-xs text-slate-600">
-              <div className="font-semibold text-slate-800">Tips cepat Safari iPhone / macOS:</div>
+              <div className="font-semibold text-slate-800">Tips cepat Safari iPhone / Vercel:</div>
               <ul className="list-disc pl-4 space-y-1">
                 <li>
                   Buka langsung di <strong>Safari / Chrome</strong> (hindari browser di dalam WhatsApp atau Instagram).
@@ -691,12 +699,12 @@ export function AppShell({
                   Di iPhone: buka <strong>Pengaturan → Safari</strong> dan matikan <strong>Blokir Pop-up</strong> agar jendela login Google bisa terbuka.
                 </li>
                 <li>
-                  Gunakan tab reguler (bukan mode Pribadi / Incognito) agar sesi cloud tersimpan.
+                  Pastikan menggunakan domain produksi Vercel yang sudah terdaftar di <strong>Firebase Console → Authentication → Authorized domains</strong>.
                 </li>
               </ul>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={dismissAuthHelpNotice}
@@ -704,6 +712,18 @@ export function AppShell({
               >
                 Tutup
               </button>
+              {authHelpNotice.canOfferRedirect && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void signInRedirect();
+                  }}
+                  disabled={isSigningIn}
+                  className="min-h-[44px] px-4 py-2 text-xs font-medium text-sky-800 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 disabled:opacity-60"
+                >
+                  {isSigningIn ? 'Mengalihkan...' : 'Login Mode Redirect'}
+                </button>
+              )}
               {!authHelpNotice.isInApp && (
                 <button
                   type="button"

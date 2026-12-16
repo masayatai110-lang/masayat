@@ -18,11 +18,14 @@ import {
   auth,
   classifyAuthError,
   clearAccessToken,
+  connectGoogleWorkspace,
+  consumeRedirectAuthResult,
   db,
   getAccessToken,
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
+  signInWithGoogleRedirect,
   signOutClinic,
   testConnection,
   type AuthErrorGuidance,
@@ -98,6 +101,7 @@ interface ClinicContextValue {
   setPicRole: (role: PicRole) => void;
   canSwitchPreviewRole: boolean;
   signIn: () => Promise<void>;
+  signInRedirect: () => Promise<void>;
   connectWorkspace: () => Promise<string | null>;
   clearWorkspaceToken: () => void;
   signOut: () => Promise<void>;
@@ -296,7 +300,28 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
 
   // Boot connection check & Firebase Auth listener
   useEffect(() => {
+    let active = true;
     void testConnection();
+    void consumeRedirectAuthResult()
+      .then(({ user: redirectUser, accessToken }) => {
+        if (!active) return;
+        if (accessToken) {
+          setWorkspaceToken(accessToken);
+        }
+        if (redirectUser) {
+          showToast('Berhasil masuk dengan akun Google klinik.');
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error('Redirect sign in failed:', error);
+        const guidance = classifyAuthError(error);
+        if (guidance.shouldShowGuide) {
+          setAuthHelpNotice(guidance);
+        }
+        showToast(guidance.message);
+      });
+
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       if (!firebaseUser) {
@@ -333,8 +358,11 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       }
       setAuthReady(true);
     });
-    return unsub;
-  }, []);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [showToast]);
 
   const adminProvisionAttemptedRef = useRef<string | null>(null);
 
@@ -800,11 +828,27 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInRedirect = async () => {
+    setIsSigningIn(true);
+    setAuthHelpNotice(null);
+    try {
+      await signInWithGoogleRedirect();
+    } catch (error) {
+      console.error('Redirect sign in failed:', error);
+      const guidance = classifyAuthError(error);
+      if (guidance.shouldShowGuide) {
+        setAuthHelpNotice(guidance);
+      }
+      showToast(guidance.message);
+      setIsSigningIn(false);
+    }
+  };
+
   const connectWorkspace = async (): Promise<string | null> => {
     setIsSigningIn(true);
     setAuthHelpNotice(null);
     try {
-      const { accessToken } = await signInWithGoogle();
+      const { accessToken } = await connectGoogleWorkspace();
       setWorkspaceToken(accessToken);
       if (accessToken) {
         showToast('Akses Google Sheets & Drive berhasil terhubung.');
@@ -2112,6 +2156,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         setPicRole,
         canSwitchPreviewRole,
         signIn,
+        signInRedirect,
         connectWorkspace,
         clearWorkspaceToken,
         signOut,
